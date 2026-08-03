@@ -95,14 +95,24 @@ Từ đó phát triển dần thành một ứng dụng quản lý thư viện �
 
 ## 6. Build & chạy
 
-Máy dùng để phát triển (qua Claude) **không có sẵn .NET SDK**, nên mọi thay đổi code đều **chưa được build/test tự động** — toàn bộ việc build và chạy thử đều do người dùng thực hiện qua Visual Studio, và các lỗi build/runtime được dán ngược lại để sửa tiếp.
-
 ```bash
 dotnet clean
-dotnet build
+dotnet build PixelDock.sln
 ```
 
-Sau đó chạy bằng Visual Studio (F5) hoặc `dotnet run --project PixelDock`.
+Sau đó chạy bằng Visual Studio (F5, mở đúng `PixelDock.sln`) hoặc `dotnet run --project PixelDock`.
+
+### Đóng gói bản chạy độc lập (portable exe)
+
+`publish.ps1` (ở gốc repo) tạo bản self-contained, single-file cho win-x64 tại `.\publish\PixelDock.exe` — chạy được trên máy khác **không cần cài .NET runtime**. Chạy lại script này sau mỗi lần sửa code muốn phát hành.
+
+### Đóng gói bộ cài Setup.exe (Inno Setup)
+
+`build-installer.ps1` chạy `publish.ps1` rồi biên dịch `installer.iss` bằng Inno Setup (`ISCC.exe`) ra `.\installer-output\PixelDock-Setup-<version>.exe` — bộ cài đầy đủ có shortcut Start Menu/Desktop và trình gỡ cài đặt (Uninstall) trong Windows.
+
+- Cần cài Inno Setup một lần: `winget install --id JRSoftware.InnoSetup -e`.
+- Đổi version app: sửa `MyAppVersion` ở đầu `installer.iss`.
+- **Lưu ý Smart App Control / SmartScreen**: `Setup.exe` xuất ra **chưa ký số** (không có code-signing certificate), nên Windows có thể cảnh báo "Windows protected your PC" (SmartScreen) hoặc bị Smart App Control chặn chạy trên máy có bật tính năng này. Đây là hành vi bình thường với app tự build không ký số, không phải lỗi — người dùng chọn "More info" → "Run anyway" để tiếp tục, hoặc tắt Smart App Control nếu máy đó có bật (Windows Security → App & browser control).
 
 **Lưu ý khi gặp lỗi lạ / crash không rõ nguyên nhân**: luôn thử `dotnet clean` + xóa `bin/`, `obj/` trước khi kết luận là bug code — nhiều lần "lỗi" trong phiên này thực chất là do build cache cũ.
 
