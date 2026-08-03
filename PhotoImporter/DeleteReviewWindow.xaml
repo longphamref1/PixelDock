@@ -1,0 +1,75 @@
+<Window x:Class="PhotoImporter.DeleteReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Xem lại trước khi xóa" Height="600" Width="820" MinHeight="400" MinWidth="500"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Brush.WindowBackground}" Foreground="{StaticResource Brush.TextPrimary}">
+    <Window.Resources>
+        <DataTemplate x:Key="ReviewItemTemplate">
+            <Border Width="150" Height="180" Margin="4" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                    CornerRadius="4" Background="{StaticResource Brush.CardBackground}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="4">
+                            <Image.Style>
+                                <Style TargetType="Image">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasThumbnail}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
+
+                        <CheckBox Content="Xóa" IsChecked="{Binding IsMarkedForDelete}"
+                                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
+                                  Background="#DD2D2D30" Padding="4,2" />
+                    </Grid>
+
+                    <TextBlock Grid.Row="1" Text="{Binding FileName}" FontSize="11" Margin="4,2"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Xem lại danh sách ảnh sẽ xóa — bỏ tick nếu muốn giữ lại ảnh nào:"
+                   FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="ReviewItemsControl" ItemTemplate="{StaticResource ReviewItemTemplate}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TextReviewCount" Grid.Column="0" VerticalAlignment="Center" />
+            <Button x:Name="ButtonCancelReview" Grid.Column="1" Content="Hủy" Padding="14,6" Margin="0,0,8,0"
+                    Click="ButtonCancelReview_Click" />
+            <Button x:Name="ButtonConfirmDelete" Grid.Column="2" Content="Xác nhận xóa" Padding="14,6"
+                    Background="#FFB33A3A" Foreground="White" Click="ButtonConfirmDelete_Click" />
+        </Grid>
+    </Grid>
+</Window>

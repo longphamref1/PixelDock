@@ -1,0 +1,171 @@
+<Window x:Class="PhotoImporter.ImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PhotoImporter.Controls"
+        Title="Import ảnh" Height="760" Width="860" MinHeight="620" MinWidth="720"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Brush.WindowBackground}" Foreground="{StaticResource Brush.TextPrimary}">
+    <Window.Resources>
+        <DataTemplate x:Key="TokenSegmentTemplate">
+            <Border Background="#FF3D6FD1" CornerRadius="10" Padding="8,3" Margin="2">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding TokenLabel}" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Content="✕" Margin="6,0,0,0" Padding="4,0" Background="Transparent" BorderThickness="0"
+                            Foreground="White" Cursor="Hand" Click="RemoveSegment_Click" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TextSegmentTemplate">
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0"
+                     Background="Transparent" MinWidth="24" Margin="2" Padding="2"
+                     VerticalContentAlignment="Center" TextChanged="TextSegment_TextChanged" />
+        </DataTemplate>
+
+        <local:TemplateSegmentTemplateSelector x:Key="SegmentTemplateSelector"
+                                                TokenTemplate="{StaticResource TokenSegmentTemplate}"
+                                                TextTemplate="{StaticResource TextSegmentTemplate}" />
+    </Window.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Source selection -->
+        <GroupBox Header="Nguồn ảnh" Grid.Row="0" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <RadioButton x:Name="RadioSourceFolder" Content="Chọn thư mục" IsChecked="True"
+                                 GroupName="SourceMode" Checked="SourceMode_Changed" Margin="0,0,16,0" VerticalAlignment="Center" />
+                    <RadioButton x:Name="RadioSourceCard" Content="Chọn thẻ nhớ"
+                                 GroupName="SourceMode" Checked="SourceMode_Changed" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Grid x:Name="PanelFolderSource">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TextSourceFolder" Grid.Column="0" VerticalContentAlignment="Center"
+                             Padding="4" IsReadOnly="True" />
+                    <Button x:Name="ButtonBrowseSource" Grid.Column="1" Content="Duyệt..." Width="90" Margin="6,0,0,0"
+                            Click="ButtonBrowseSource_Click" />
+                </Grid>
+
+                <Grid x:Name="PanelCardSource" Visibility="Collapsed" Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="ComboRemovableDrives" Grid.Column="0" Padding="4" />
+                    <Button x:Name="ButtonRefreshDrives" Grid.Column="1" Content="Làm mới" Width="90" Margin="6,0,0,0"
+                            Click="ButtonRefreshDrives_Click" />
+                </Grid>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- Destination -->
+        <GroupBox Header="Thư mục lưu ảnh (cố định)" Grid.Row="1" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TextDestinationRoot" Grid.Column="0" VerticalContentAlignment="Center"
+                             Padding="4" IsReadOnly="True" />
+                    <Button x:Name="ButtonChangeDestination" Grid.Column="1" Content="Đổi..." Width="90" Margin="6,0,0,0"
+                            Click="ButtonChangeDestination_Click" />
+                </Grid>
+
+                <TextBlock Margin="0,12,0,4" Text="Mẫu có sẵn:" />
+                <WrapPanel Margin="0,0,0,8">
+                    <Button Content="Máy ảnh › Ngày" Padding="6,3" Margin="0,0,6,4" Click="PresetButton_Click"
+                            Tag="{}{camera}\{năm}-{tháng}-{ngày}" />
+                    <Button Content="Năm › Tháng › Ngày" Padding="6,3" Margin="0,0,6,4" Click="PresetButton_Click"
+                            Tag="{}{năm}\{tháng}\{ngày}" />
+                    <Button Content="Năm › Năm-Tháng-Ngày" Padding="6,3" Margin="0,0,6,4" Click="PresetButton_Click"
+                            Tag="{}{năm}\{năm}-{tháng}-{ngày}" />
+                    <Button Content="Máy ảnh › Năm › Tháng-Ngày" Padding="6,3" Margin="0,0,6,4" Click="PresetButton_Click"
+                            Tag="{}{camera}\{năm}\{tháng}-{ngày}" />
+                    <Button Content="Máy ảnh › RAW/JPG › Ngày" Padding="6,3" Margin="0,0,6,4" Click="PresetButton_Click"
+                            Tag="{}{camera}\{loai}\{năm}-{tháng}-{ngày}" />
+                </WrapPanel>
+
+                <TextBlock Text="Kéo khối vào ô bên dưới, hoặc gõ thêm chữ trực tiếp vào giữa các khối:"
+                           TextWrapping="Wrap" Margin="0,0,0,4" />
+                <WrapPanel Margin="0,0,0,6">
+                    <Border Background="#FF6C757D" CornerRadius="10" Padding="10,5" Margin="0,0,6,4" Cursor="Hand"
+                            Tag="camera" PreviewMouseLeftButtonDown="PaletteChip_PreviewMouseLeftButtonDown">
+                        <TextBlock Text="Máy ảnh" Foreground="White" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Background="#FF6C757D" CornerRadius="10" Padding="10,5" Margin="0,0,6,4" Cursor="Hand"
+                            Tag="năm" PreviewMouseLeftButtonDown="PaletteChip_PreviewMouseLeftButtonDown">
+                        <TextBlock Text="Năm" Foreground="White" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Background="#FF6C757D" CornerRadius="10" Padding="10,5" Margin="0,0,6,4" Cursor="Hand"
+                            Tag="tháng" PreviewMouseLeftButtonDown="PaletteChip_PreviewMouseLeftButtonDown">
+                        <TextBlock Text="Tháng" Foreground="White" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Background="#FF6C757D" CornerRadius="10" Padding="10,5" Margin="0,0,6,4" Cursor="Hand"
+                            Tag="ngày" PreviewMouseLeftButtonDown="PaletteChip_PreviewMouseLeftButtonDown">
+                        <TextBlock Text="Ngày" Foreground="White" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Background="#FF8A5A2E" CornerRadius="10" Padding="10,5" Margin="0,0,6,4" Cursor="Hand"
+                            Tag="loai" PreviewMouseLeftButtonDown="PaletteChip_PreviewMouseLeftButtonDown">
+                        <TextBlock Text="Loại ảnh (RAW/JPG)" Foreground="White" FontWeight="SemiBold" />
+                    </Border>
+                </WrapPanel>
+
+                <Border BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="4" Padding="6" MinHeight="46"
+                        Background="{StaticResource Brush.CardBackground}" AllowDrop="True" DragOver="SegmentsEditor_DragOver" Drop="SegmentsEditor_Drop">
+                    <ItemsControl x:Name="SegmentsItemsControl" ItemTemplateSelector="{StaticResource SegmentTemplateSelector}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Border>
+
+                <TextBlock x:Name="TextTemplateValidation" Margin="0,4,0,0" />
+                <TextBlock x:Name="TextTemplatePreview" Margin="0,4,0,0" FontStyle="Italic" TextWrapping="Wrap" />
+            </StackPanel>
+        </GroupBox>
+
+        <!-- Start button -->
+        <Button x:Name="ButtonStartImport" Grid.Row="2" Content="Bắt đầu Import" Height="36" FontWeight="Bold"
+                Margin="0,0,0,8" Click="ButtonStartImport_Click" />
+
+        <!-- Progress -->
+        <Grid Grid.Row="3" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ProgressBar x:Name="ProgressImport" Grid.Column="0" Height="20" Minimum="0" Maximum="100" />
+            <TextBlock x:Name="TextProgressCount" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Text="0 / 0" />
+        </Grid>
+
+        <!-- Log -->
+        <ListView x:Name="ListLog" Grid.Row="4" Margin="0,0,0,8">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="File" DisplayMemberBinding="{Binding FileName}" Width="160" />
+                    <GridViewColumn Header="Trạng thái" DisplayMemberBinding="{Binding StatusText}" Width="120" />
+                    <GridViewColumn Header="Máy ảnh" DisplayMemberBinding="{Binding CameraFolder}" Width="110" />
+                    <GridViewColumn Header="Đích" DisplayMemberBinding="{Binding Destination}" Width="260" />
+                    <GridViewColumn Header="Ghi chú" DisplayMemberBinding="{Binding Message}" Width="220" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <!-- Status bar -->
+        <TextBlock x:Name="TextStatus" Grid.Row="5" Text="Sẵn sàng." TextWrapping="Wrap" />
+    </Grid>
+</Window>
