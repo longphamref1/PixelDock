@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text.Json;
-using PhotoImporter.Models;
+using PixelDock.Models;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public class AppSettings
 {
@@ -19,6 +19,13 @@ public class AppSettings
 
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "PixelDock",
+        "settings.json");
+
+    // Pre-rebrand location (app used to be called PhotoImporter). Read from here if the
+    // new path has nothing yet, so existing library names / like-delete state carry over.
+    private static readonly string LegacySettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "PhotoImporter",
         "settings.json");
 
@@ -26,9 +33,12 @@ public class AppSettings
     {
         try
         {
-            if (File.Exists(SettingsPath))
+            var path = File.Exists(SettingsPath) ? SettingsPath
+                : File.Exists(LegacySettingsPath) ? LegacySettingsPath
+                : null;
+            if (path != null)
             {
-                var json = File.ReadAllText(SettingsPath);
+                var json = File.ReadAllText(path);
                 var settings = JsonSerializer.Deserialize<AppSettings>(json);
                 if (settings != null)
                 {

@@ -1,6 +1,6 @@
-using PhotoImporter.Services;
+using PixelDock.Services;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class App : System.Windows.Application
 {

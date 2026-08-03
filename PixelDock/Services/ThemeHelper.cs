@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class ThemeHelper
 {

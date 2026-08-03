@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
-using PhotoImporter.Models;
+using PixelDock.Models;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class DeleteReviewWindow : Window
 {

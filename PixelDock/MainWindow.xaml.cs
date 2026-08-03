@@ -2,10 +2,10 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using PhotoImporter.Models;
-using PhotoImporter.Services;
+using PixelDock.Models;
+using PixelDock.Services;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class MainWindow : Window
 {
@@ -188,7 +188,15 @@ public partial class MainWindow : Window
     private void UpdateMarkedCount()
     {
         var count = _currentPhotos.Count(p => p.IsMarkedForDelete);
-        TextMarkedCount.Text = $"Đã đánh dấu xóa: {count} ảnh";
+
+        TextMarkedCount.Inlines.Clear();
+        TextMarkedCount.Inlines.Add(new System.Windows.Documents.Run(count.ToString())
+        {
+            FontWeight = FontWeights.Bold,
+            Foreground = (System.Windows.Media.Brush)FindResource("Brush.AccentCyan")
+        });
+        TextMarkedCount.Inlines.Add(new System.Windows.Documents.Run(" Đã chọn"));
+
         ButtonDeleteMarked.IsEnabled = count > 0;
     }
 

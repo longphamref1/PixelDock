@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
-using PhotoImporter.Services;
+using PixelDock.Services;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class ConfigWindow : Window
 {

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class LibraryNamingService
 {

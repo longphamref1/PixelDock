@@ -2,7 +2,7 @@ using System.IO;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class CameraNameResolver
 {

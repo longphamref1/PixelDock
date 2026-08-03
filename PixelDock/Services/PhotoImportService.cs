@@ -1,8 +1,8 @@
 using System.IO;
 using MetadataExtractor;
-using PhotoImporter.Models;
+using PixelDock.Models;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public class ImportProgress
 {

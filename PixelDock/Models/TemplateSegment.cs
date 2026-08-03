@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace PhotoImporter.Models;
+namespace PixelDock.Models;
 
 public enum SegmentKind
 {

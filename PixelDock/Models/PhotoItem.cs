@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media.Imaging;
 
-namespace PhotoImporter.Models;
+namespace PixelDock.Models;
 
 public class PhotoItem : INotifyPropertyChanged
 {

@@ -2,7 +2,7 @@ using System.IO;
 using System.Threading;
 using System.Windows.Media.Imaging;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class ImageRotationService
 {

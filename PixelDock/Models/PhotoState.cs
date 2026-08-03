@@ -1,4 +1,4 @@
-namespace PhotoImporter.Models;
+namespace PixelDock.Models;
 
 /// <summary>Persisted per-photo state (Liked / marked for delete), keyed by the photo's path
 /// relative to the destination root, since PhotoItem instances themselves are recreated

@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
-using PhotoImporter.Models;
+using PixelDock.Models;
 
-namespace PhotoImporter.Controls;
+namespace PixelDock.Controls;
 
 public class TemplateSegmentTemplateSelector : DataTemplateSelector
 {

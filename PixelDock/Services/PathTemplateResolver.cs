@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public sealed record TemplateContext(string CameraFolder, DateTime Date, string FileTypeFolder);
 

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public record RemovableDrive(string RootPath, string DisplayName)
 {

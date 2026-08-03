@@ -1,7 +1,8 @@
-<Window x:Class="PhotoImporter.PhotoPreviewWindow"
+<Window x:Class="PixelDock.PhotoPreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Xem ảnh" Background="#FF1B1B1B" WindowState="Maximized"
+        Icon="AppIcon.ico"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_KeyDown">
     <Window.Resources>
         <Style x:Key="IconButtonStyle" TargetType="Button">
@@ -180,8 +181,8 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#FF3D9BE9" />
-                                            <Setter TargetName="ItemBorder" Property="Background" Value="#333D9BE9" />
+                                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource Brush.AccentCyan}" />
+                                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource Brush.SelectionHighlight}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>

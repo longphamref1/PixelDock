@@ -1,7 +1,8 @@
-<Window x:Class="PhotoImporter.ConfigWindow"
+<Window x:Class="PixelDock.ConfigWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Cài đặt" Height="280" Width="420" ResizeMode="NoResize"
+        Icon="AppIcon.ico"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown"
         Background="{StaticResource Brush.WindowBackground}" Foreground="{StaticResource Brush.TextPrimary}">
     <StackPanel Margin="20">

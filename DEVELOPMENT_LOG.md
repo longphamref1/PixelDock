@@ -1,4 +1,4 @@
-# PhotoImporter — Nhật ký phát triển
+# PixelDock — Nhật ký phát triển
 
 Ứng dụng Windows (WPF, .NET 8) để import ảnh từ thư mục/thẻ nhớ vào thư viện ảnh có tổ chức theo máy ảnh/ngày, kèm công cụ duyệt, xóa, xoay ảnh. Tài liệu này ghi lại toàn bộ quá trình xây dựng qua phiên làm việc với Claude, để người tiếp theo (kể cả chính bạn dùng VS Code) nắm được bối cảnh mà không cần đọc lại lịch sử chat.
 
@@ -12,7 +12,7 @@ Từ đó phát triển dần thành một ứng dụng quản lý thư viện �
 
 - **Nền tảng**: C# / WPF, `.NET 8` (`net8.0-windows`), có bật `UseWindowsForms` (dùng `FolderBrowserDialog` và `Microsoft.VisualBasic.FileIO` để xóa vào Thùng rác).
 - **Thư viện ngoài**: `MetadataExtractor` (đọc EXIF, kể cả RAW). Không dùng NuGet nào khác.
-- **Cấu hình người dùng**: lưu tại `%AppData%\PhotoImporter\settings.json` (một file JSON duy nhất, ghi đè toàn bộ mỗi lần `Save()`).
+- **Cấu hình người dùng**: lưu tại `%AppData%\PixelDock\settings.json` (một file JSON duy nhất, ghi đè toàn bộ mỗi lần `Save()`).
 
 ### Cửa sổ (Windows)
 
@@ -82,6 +82,7 @@ Từ đó phát triển dần thành một ứng dụng quản lý thư viện �
 6. **Bug thứ tự trong `App.xaml.cs`**: handler bắt lỗi toàn cục (`DispatcherUnhandledException`, `AppDomain.UnhandledException`) từng được gắn **sau** `base.OnStartup(e)` — mà chính lệnh đó mới tạo và mở `MainWindow`, nên lỗi trong constructor MainWindow không được bắt kịp. → Đã sửa: gắn handler **trước** khi gọi `base.OnStartup(e)`.
 7. **`WrapPanel` trong `ListBox` không xuống dòng**: do `ListBox` mặc định `ScrollViewer.CanContentScroll="True"` → panel bên trong nhận chiều rộng "vô hạn" nên không wrap. → Phải đặt `ScrollViewer.CanContentScroll="False"` trên `ListBox` khi dùng `WrapPanel` làm `ItemsPanel`.
 8. **Phím tắt Ctrl+,/Ctrl+. không phản hồi**: nghi do phần tử con "nuốt" sự kiện trước khi bubble lên. → Đổi từ `KeyDown` (bubble) sang `PreviewKeyDown` (tunnel) ở `PhotoPreviewWindow` (cấp Window) và ở lưới ảnh MainWindow (cấp `ListBox`, không đưa lên cấp Window để tránh xung đột phím Space/Enter với ô nhập tên thư viện hoặc nút khác).
+9. **Đổi tên PhotoImporter → PixelDock**: đổi namespace C#, tên project/solution (`PixelDock.csproj`/`.sln`), thư mục project, `AssemblyName`, tiêu đề cửa sổ, icon, và repo GitHub. `AppSettings` cũ lưu tại `%AppData%\PhotoImporter\settings.json` — để không mất dữ liệu (thư viện đã đặt tên, ảnh đã Thích/đánh dấu xóa), `AppSettings.Load()` **fallback đọc file cũ** nếu chưa có file tại đường dẫn mới (`%AppData%\PixelDock\settings.json`); lần `Save()` đầu tiên sẽ ghi sang đường dẫn mới (không tự xóa file cũ).
 
 ## 5. Hạn chế đã biết
 
@@ -101,7 +102,7 @@ dotnet clean
 dotnet build
 ```
 
-Sau đó chạy bằng Visual Studio (F5) hoặc `dotnet run --project PhotoImporter`.
+Sau đó chạy bằng Visual Studio (F5) hoặc `dotnet run --project PixelDock`.
 
 **Lưu ý khi gặp lỗi lạ / crash không rõ nguyên nhân**: luôn thử `dotnet clean` + xóa `bin/`, `obj/` trước khi kết luận là bug code — nhiều lần "lỗi" trong phiên này thực chất là do build cache cũ.
 

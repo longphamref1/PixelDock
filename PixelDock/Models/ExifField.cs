@@ -1,4 +1,4 @@
-namespace PhotoImporter.Models;
+namespace PixelDock.Models;
 
 public class ExifField
 {

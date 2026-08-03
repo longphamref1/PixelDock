@@ -1,4 +1,4 @@
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class SupportedImageExtensions
 {

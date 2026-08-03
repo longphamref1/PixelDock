@@ -1,7 +1,7 @@
 using System.IO;
-using PhotoImporter.Models;
+using PixelDock.Models;
 
-namespace PhotoImporter.Services;
+namespace PixelDock.Services;
 
 public static class LibraryDiscoveryService
 {

@@ -2,14 +2,14 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Forms;
-using PhotoImporter.Models;
-using PhotoImporter.Services;
+using PixelDock.Models;
+using PixelDock.Services;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class ImportWindow : Window
 {
-    private const string TokenDragFormat = "PhotoImporterToken";
+    private const string TokenDragFormat = "PixelDockToken";
 
     private readonly AppSettings _settings;
     private readonly ObservableCollection<LogEntry> _logEntries = new();
@@ -181,9 +181,8 @@ public partial class ImportWindow : Window
 
         _isTemplateValid = TemplateBuilderService.Validate(_templateSegments, out var message);
         TextTemplateValidation.Text = (_isTemplateValid ? "✓ " : "✗ ") + message;
-        TextTemplateValidation.Foreground = _isTemplateValid
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4C, 0xD9, 0x64))
-            : (System.Windows.Media.Brush)FindResource("Brush.Error");
+        TextTemplateValidation.Foreground = (System.Windows.Media.Brush)FindResource(
+            _isTemplateValid ? "Brush.Success" : "Brush.Error");
         RefreshStartButtonState();
 
         UpdateTemplatePreview(template);

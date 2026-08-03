@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
-using PhotoImporter.Models;
-using PhotoImporter.Services;
+using PixelDock.Models;
+using PixelDock.Services;
 
-namespace PhotoImporter;
+namespace PixelDock;
 
 public partial class PhotoPreviewWindow : Window
 {
