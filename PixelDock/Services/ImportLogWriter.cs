@@ -38,6 +38,12 @@ public sealed class ImportLogWriter : IDisposable
         _writer.WriteLine(line);
     }
 
+    public void WriteCancelled(int processed, int total)
+    {
+        _writer.WriteLine();
+        _writer.WriteLine($"===== Đã dừng import theo yêu cầu sau {processed} / {total} file (file đang copy dở đã được xóa) =====");
+    }
+
     public void WriteSummary(int total, int copied, int renamed, int skipped, int errors)
     {
         _writer.WriteLine();

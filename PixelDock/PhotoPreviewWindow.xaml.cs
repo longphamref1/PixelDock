@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using PixelDock.Models;
@@ -6,6 +7,7 @@ using PixelDock.Services;
 
 namespace PixelDock;
 
+/// <summary>Xem ảnh lớn: one photo at a time with a filmstrip, like / delete marks, rotate, shooting data.</summary>
 public partial class PhotoPreviewWindow : Window
 {
     private const double MinZoom = 1.0;
@@ -13,27 +15,36 @@ public partial class PhotoPreviewWindow : Window
     private const double ZoomStep = 0.15;
 
     private readonly ObservableCollection<PhotoItem> _photos;
-    private readonly AppSettings _settings;
     private readonly Key _likeKey;
     private readonly Key _markDeleteKey;
+    private PhotoItem? _current;
 
-    public PhotoPreviewWindow(ObservableCollection<PhotoItem> photos, int startIndex)
+    /// <summary>The photo shown when the window closed, so the grid can select it.</summary>
+    public PhotoItem? LastPhoto => _current;
+
+    public PhotoPreviewWindow(ObservableCollection<PhotoItem> photos, int startIndex, AppSettings settings)
     {
         InitializeComponent();
 
         _photos = photos;
-        _settings = AppSettings.Load();
-        _likeKey = Enum.TryParse<Key>(_settings.LikeKeyName, out var likeKey) ? likeKey : Key.D;
-        _markDeleteKey = Enum.TryParse<Key>(_settings.MarkDeleteKeyName, out var markDeleteKey) ? markDeleteKey : Key.F;
-
-        TextKeyHints.Text = $"❤ [{_likeKey}] Thích ảnh    🗑 [{_markDeleteKey}] Đánh dấu xóa    ‹ › Chuyển ảnh    Esc Đóng";
+        _likeKey = Enum.TryParse<Key>(settings.LikeKeyName, out var likeKey) ? likeKey : Key.D;
+        _markDeleteKey = Enum.TryParse<Key>(settings.MarkDeleteKeyName, out var markDeleteKey) ? markDeleteKey : Key.F;
+        TextLikeKey.Text = settings.LikeKeyName;
+        TextDeleteKey.Text = settings.MarkDeleteKeyName;
 
         FilmstripListBox.ItemsSource = _photos;
-
         if (_photos.Count > 0)
         {
             FilmstripListBox.SelectedIndex = Math.Clamp(startIndex, 0, _photos.Count - 1);
         }
+
+        Closed += (_, _) =>
+        {
+            if (_current != null)
+            {
+                _current.PropertyChanged -= Current_PropertyChanged;
+            }
+        };
     }
 
     private void FilmstripListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -43,29 +54,56 @@ public partial class PhotoPreviewWindow : Window
             return;
         }
 
+        if (_current != null)
+        {
+            _current.PropertyChanged -= Current_PropertyChanged;
+        }
+        _current = photo;
+        _current.PropertyChanged += Current_PropertyChanged;
+
         FilmstripListBox.ScrollIntoView(photo);
         TextFileName.Text = photo.FileName;
-        TextPosition.Text = $"{FilmstripListBox.SelectedIndex + 1} / {_photos.Count} · {photo.RelativeFolder}";
-        BadgePanel.DataContext = photo;
+        TextPosition.Text = $"{FilmstripListBox.SelectedIndex + 1} / {_photos.Count}";
+        ButtonPrev.IsEnabled = FilmstripListBox.SelectedIndex > 0;
+        ButtonNext.IsEnabled = FilmstripListBox.SelectedIndex < _photos.Count - 1;
+        UpdateMarks();
         ResetZoom();
 
         _ = LoadBigImageAsync(photo);
-
         if (ExifPanel.Visibility == Visibility.Visible)
         {
             _ = LoadExifInfoAsync(photo);
         }
     }
 
+    private void Current_PropertyChanged(object? sender, PropertyChangedEventArgs e) => UpdateMarks();
+
+    private void UpdateMarks()
+    {
+        if (_current == null)
+        {
+            return;
+        }
+
+        ToggleLike.IsChecked = _current.IsLiked;
+        ToggleLike.Background = _current.IsLiked ? (System.Windows.Media.Brush)FindResource("Brush.AccentSoft") : System.Windows.Media.Brushes.Transparent;
+        IconLike.Fill = _current.IsLiked ? (System.Windows.Media.Brush)FindResource("Brush.Accent") : null;
+        ToggleDelete.IsChecked = _current.IsMarkedForDelete;
+        ToggleDelete.Background = _current.IsMarkedForDelete ? (System.Windows.Media.Brush)FindResource("Brush.DangerPressed") : System.Windows.Media.Brushes.Transparent;
+        BadgeLiked.Visibility = _current.IsLiked ? Visibility.Visible : Visibility.Collapsed;
+        BadgeDelete.Visibility = _current.IsMarkedForDelete ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private async Task LoadBigImageAsync(PhotoItem photo)
     {
-        BigImage.Source = null;
+        BigImage.Source = photo.Thumbnail; // instant low-res placeholder while the full preview decodes
         TextNoPreview.Visibility = Visibility.Collapsed;
+        BigImage.Visibility = Visibility.Visible;
 
         var bitmap = await Task.Run(() => PhotoViewerService.TryLoadThumbnail(photo.FullPath, decodePixelWidth: 1920));
 
         // The selection may have moved on to another photo while this was loading.
-        if (FilmstripListBox.SelectedItem != photo)
+        if (_current != photo)
         {
             return;
         }
@@ -73,10 +111,8 @@ public partial class PhotoPreviewWindow : Window
         if (bitmap != null)
         {
             BigImage.Source = bitmap;
-            BigImage.Visibility = Visibility.Visible;
-            TextNoPreview.Visibility = Visibility.Collapsed;
         }
-        else
+        else if (photo.Thumbnail == null)
         {
             BigImage.Visibility = Visibility.Collapsed;
             TextNoPreview.Visibility = Visibility.Visible;
@@ -85,40 +121,38 @@ public partial class PhotoPreviewWindow : Window
 
     private async Task LoadExifInfoAsync(PhotoItem photo)
     {
-        var fields = await Task.Run(() => ExifInfoService.BuildSummary(photo.FullPath));
-
-        // The selection may have moved on to another photo while this was loading.
-        if (FilmstripListBox.SelectedItem != photo)
+        var info = await Task.Run(() => ExifInfoService.ReadShotInfo(photo.FullPath));
+        if (_current != photo)
         {
             return;
         }
 
-        if (BigImage.Source is System.Windows.Media.Imaging.BitmapSource bitmapSource)
-        {
-            fields.Add(new ExifField
-            {
-                Label = "Kích thước",
-                Value = $"{bitmapSource.PixelWidth} x {bitmapSource.PixelHeight} px"
-            });
-        }
-
-        ExifItemsControl.ItemsSource = fields;
+        TextShutter.Text = info.Shutter ?? "—";
+        TextAperture.Text = info.Aperture ?? "—";
+        TextIso.Text = info.Iso ?? "—";
+        TextFocal.Text = info.FocalLength ?? "—";
+        TextCamera.Text = info.Camera ?? "—";
+        TextTakenAt.Text = info.TakenAt ?? "—";
+        TextDimensions.Text = info.Width != null ? $"{info.Width} × {info.Height}" : "—";
     }
 
-    private void ButtonToggleExif_Click(object sender, RoutedEventArgs e)
+    private void ToggleExif_Click(object sender, RoutedEventArgs e) => FlipExif();
+
+    private void FlipExif()
     {
-        if (ExifPanel.Visibility == Visibility.Visible)
+        var show = ExifPanel.Visibility != Visibility.Visible;
+        ExifPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ToggleExif.IsChecked = show;
+        ToggleExif.Background = show ? (System.Windows.Media.Brush)FindResource("Brush.CanvasBackground") : System.Windows.Media.Brushes.Transparent;
+        if (show && _current != null)
         {
-            ExifPanel.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        ExifPanel.Visibility = Visibility.Visible;
-        if (FilmstripListBox.SelectedItem is PhotoItem photo)
-        {
-            _ = LoadExifInfoAsync(photo);
+            _ = LoadExifInfoAsync(_current);
         }
     }
+
+    private void ToggleLike_Click(object sender, RoutedEventArgs e) => FlipLike();
+
+    private void ToggleDelete_Click(object sender, RoutedEventArgs e) => ToggleMarkForDelete();
 
     private void ButtonRotateCcw_Click(object sender, RoutedEventArgs e) => _ = RotateCurrentPhotoAsync(-90);
 
@@ -126,7 +160,7 @@ public partial class PhotoPreviewWindow : Window
 
     private async Task RotateCurrentPhotoAsync(int angleDegrees)
     {
-        if (FilmstripListBox.SelectedItem is not PhotoItem photo)
+        if (_current is not PhotoItem photo)
         {
             return;
         }
@@ -151,9 +185,8 @@ public partial class PhotoPreviewWindow : Window
             return;
         }
 
-        photo.Thumbnail = await Task.Run(() => PhotoViewerService.TryLoadThumbnail(photo.FullPath));
+        photo.Thumbnail = await Task.Run(() => PhotoViewerService.TryLoadThumbnail(photo.FullPath, 320));
         await LoadBigImageAsync(photo);
-
         if (ExifPanel.Visibility == Visibility.Visible)
         {
             await LoadExifInfoAsync(photo);
@@ -166,19 +199,17 @@ public partial class PhotoPreviewWindow : Window
         ImageScaleTransform.ScaleY = 1;
     }
 
-    private void ImageArea_MouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    private void ImageArea_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        var newScale = ImageScaleTransform.ScaleX + (e.Delta > 0 ? ZoomStep : -ZoomStep);
-        newScale = Math.Clamp(newScale, MinZoom, MaxZoom);
-
+        var newScale = Math.Clamp(ImageScaleTransform.ScaleX + (e.Delta > 0 ? ZoomStep : -ZoomStep), MinZoom, MaxZoom);
         ImageScaleTransform.ScaleX = newScale;
         ImageScaleTransform.ScaleY = newScale;
         e.Handled = true;
     }
 
-    private void PrevZone_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => GoToPrevious();
+    private void ButtonPrev_Click(object sender, RoutedEventArgs e) => GoToPrevious();
 
-    private void NextZone_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => GoToNext();
+    private void ButtonNext_Click(object sender, RoutedEventArgs e) => GoToNext();
 
     private void GoToPrevious()
     {
@@ -196,47 +227,51 @@ public partial class PhotoPreviewWindow : Window
         }
     }
 
-    private void ToggleLike()
+    private void FlipLike()
     {
-        if (FilmstripListBox.SelectedItem is PhotoItem photo)
+        if (_current != null)
         {
-            photo.IsLiked = !photo.IsLiked;
+            _current.IsLiked = !_current.IsLiked;
         }
     }
 
     private void ToggleMarkForDelete()
     {
-        if (FilmstripListBox.SelectedItem is PhotoItem photo)
+        if (_current != null)
         {
-            photo.IsMarkedForDelete = !photo.IsMarkedForDelete;
+            _current.IsMarkedForDelete = !_current.IsMarkedForDelete;
         }
     }
 
     private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == _likeKey)
+        var modifiers = Keyboard.Modifiers;
+
+        if (modifiers == ModifierKeys.None && e.Key == _likeKey)
         {
-            ToggleLike();
+            FlipLike();
+            e.Handled = true;
             return;
         }
 
-        if (e.Key == _markDeleteKey)
+        if (modifiers == ModifierKeys.None && e.Key == _markDeleteKey)
         {
             ToggleMarkForDelete();
+            e.Handled = true;
             return;
         }
 
-        var isCtrlDown = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-
-        if (isCtrlDown && e.Key == Key.OemComma)
+        if (modifiers.HasFlag(ModifierKeys.Control) && e.Key == Key.OemComma)
         {
             _ = RotateCurrentPhotoAsync(-90);
+            e.Handled = true;
             return;
         }
 
-        if (isCtrlDown && e.Key == Key.OemPeriod)
+        if (modifiers.HasFlag(ModifierKeys.Control) && e.Key == Key.OemPeriod)
         {
             _ = RotateCurrentPhotoAsync(90);
+            e.Handled = true;
             return;
         }
 
@@ -244,18 +279,22 @@ public partial class PhotoPreviewWindow : Window
         {
             case Key.Left:
                 GoToPrevious();
+                e.Handled = true;
                 break;
             case Key.Right:
                 GoToNext();
+                e.Handled = true;
+                break;
+            case Key.I when modifiers == ModifierKeys.None:
+                FlipExif();
+                e.Handled = true;
                 break;
             case Key.Escape:
                 Close();
+                e.Handled = true;
                 break;
         }
     }
 
-    private void ButtonClosePreview_Click(object sender, RoutedEventArgs e)
-    {
-        Close();
-    }
+    private void ButtonClose_Click(object sender, RoutedEventArgs e) => Close();
 }

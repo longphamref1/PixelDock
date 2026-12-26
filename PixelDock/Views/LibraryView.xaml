@@ -1,0 +1,287 @@
+<UserControl x:Class="PixelDock.Views.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:PixelDock.Controls"
+             Background="{StaticResource Brush.CanvasBackground}" Foreground="{StaticResource Brush.TextPrimary}">
+    <UserControl.Resources>
+        <!-- Tile size follows the "Cỡ ô" slider (set from code) -->
+        <system:Double xmlns:system="clr-namespace:System;assembly=mscorlib" x:Key="TileWidth">168</system:Double>
+        <system:Double xmlns:system="clr-namespace:System;assembly=mscorlib" x:Key="TileHeight">112</system:Double>
+
+        <DataTemplate x:Key="TileContent">
+            <Grid>
+                <Border Background="{StaticResource Brush.TileBackground}" CornerRadius="4" />
+                <Border CornerRadius="4">
+                    <Border.Background>
+                        <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+
+                <!-- Thích -->
+                <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource Brush.OverlayOnImage}"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" ToolTip="Đã thích">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLiked}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <c:Icon Data="{StaticResource Icon.Heart}" Size="13" Fill="{StaticResource Brush.Accent}"
+                            Stroke="{StaticResource Brush.Accent}" StrokeThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+
+                <!-- Sẽ xóa -->
+                <Border Height="24" CornerRadius="12" Padding="8,0" Background="{StaticResource Brush.Danger}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMarkedForDelete}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <c:Icon Data="{StaticResource Icon.X}" Size="11" StrokeThickness="3" Foreground="White" Margin="0,0,4,0" />
+                        <TextBlock Text="Sẽ xóa" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Video -->
+                <Border Height="22" CornerRadius="4" Padding="8,0" Background="{StaticResource Brush.OverlayOnImage}"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsVideo}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <c:Icon Data="{StaticResource Icon.Play}" Size="9" Fill="{StaticResource Brush.TextPrimary}" StrokeThickness="0" Margin="0,0,5,0" />
+                        <TextBlock Text="Video" FontFamily="{StaticResource Font.Mono}" FontSize="11" FontWeight="Medium" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="TileItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <EventSetter Event="MouseDoubleClick" Handler="Tile_MouseDoubleClick" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <StackPanel Width="{DynamicResource TileWidth}" Margin="7" Background="Transparent">
+                            <Grid Height="{DynamicResource TileHeight}">
+                                <Border x:Name="Ring" Margin="-4" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent" />
+                                <ContentPresenter x:Name="Tile" />
+                                <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                            Margin="7" Visibility="Collapsed">
+                                    <Button Style="{StaticResource Button.Overlay}" ToolTip="Xoay trái (Ctrl+,)" Margin="0,0,4,0" Click="RotateCcw_Click">
+                                        <c:Icon Data="{StaticResource Icon.RotateCcw}" Size="14" />
+                                    </Button>
+                                    <Button Style="{StaticResource Button.Overlay}" ToolTip="Xoay phải (Ctrl+.)" Click="RotateCw_Click">
+                                        <c:Icon Data="{StaticResource Icon.RotateCw}" Size="14" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding FileName}" Margin="0,6,0,0" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                       Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                                <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsMarkedForDelete}" Value="True">
+                                <Setter TargetName="Tile" Property="Opacity" Value="0.55" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsVideo}" Value="True">
+                                <Setter TargetName="Actions" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ExifCell" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,10,14" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border Grid.Row="0" Background="{StaticResource Brush.HeaderBackground}" BorderBrush="{StaticResource Brush.Border}"
+                    BorderThickness="0,0,0,1" Padding="20,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Border Style="{StaticResource SegmentGroup}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="FilterAll" GroupName="LibFilter" Style="{StaticResource Segment}" IsChecked="True" Checked="Filter_Checked" />
+                                <RadioButton x:Name="FilterLiked" GroupName="LibFilter" Style="{StaticResource Segment}" Checked="Filter_Checked" />
+                                <RadioButton x:Name="FilterDelete" GroupName="LibFilter" Style="{StaticResource Segment}" Checked="Filter_Checked" />
+                                <RadioButton x:Name="FilterVideo" GroupName="LibFilter" Style="{StaticResource Segment}" Checked="Filter_Checked" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Cỡ ô" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                        <Slider x:Name="SliderTileSize" Width="96" Minimum="120" Maximum="260" Value="168" VerticalAlignment="Center"
+                                IsMoveToPointEnabled="True" Focusable="False" ValueChanged="SliderTileSize_ValueChanged" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <Grid>
+                            <!-- Read mode: a trimmed TextBlock (a TextBox can't show an ellipsis); double-click swaps in the TextBox. -->
+                            <TextBlock x:Name="TitleDisplay" Text="{Binding Text, ElementName=TextLibraryName}" FontSize="19" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" Background="Transparent" ToolTip="Nhấp đúp để đổi tên"
+                                       MouseLeftButtonDown="TitleDisplay_MouseLeftButtonDown" />
+                            <TextBox x:Name="TextLibraryName" FontSize="19" FontWeight="SemiBold" BorderThickness="0" Padding="0"
+                                     Background="{StaticResource Brush.ControlBackground}" Visibility="Collapsed"
+                                     KeyDown="TextLibraryName_KeyDown" LostKeyboardFocus="TextLibraryName_LostKeyboardFocus" />
+                        </Grid>
+                        <TextBlock x:Name="TextLibraryPath" Style="{StaticResource Text.Mono}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Grid -->
+            <ListBox x:Name="PhotosListBox" Grid.Row="1" Padding="13,11" ItemTemplate="{StaticResource TileContent}"
+                     ItemContainerStyle="{StaticResource TileItem}"
+                     ScrollViewer.CanContentScroll="False" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     PreviewKeyDown="PhotosListBox_PreviewKeyDown" SelectionChanged="PhotosListBox_SelectionChanged"
+                     SizeChanged="PhotosListBox_SizeChanged">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+            </ListBox>
+
+            <TextBlock x:Name="TextEmpty" Grid.Row="1" Style="{StaticResource Text.Lead}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" TextAlignment="Center" Visibility="Collapsed" />
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Background="{StaticResource Brush.FooterBackground}" BorderBrush="{StaticResource Brush.Border}"
+                    BorderThickness="0,1,0,0" Padding="20,10">
+                <DockPanel>
+                    <Button x:Name="ButtonReviewDeletes" DockPanel.Dock="Right" Style="{StaticResource Button.DangerOutline}"
+                            MinHeight="34" FontSize="13" Padding="14,0" Click="ButtonReviewDeletes_Click" Visibility="Collapsed" />
+                    <TextBlock x:Name="TextFooter" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- Info panel -->
+        <Border Grid.Column="1" Background="{StaticResource Brush.PanelBackground}" BorderBrush="{StaticResource Brush.BorderSubtle}"
+                BorderThickness="1,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="InfoPanel" Margin="18" Visibility="Hidden">
+                    <Button x:Name="ButtonOpenPreview" Click="ButtonOpenPreview_Click" Padding="0" BorderThickness="0"
+                            Background="Transparent" ToolTip="Mở ảnh lớn (Enter)" Height="176">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{StaticResource Brush.TileBackground}" CornerRadius="4">
+                                    <ContentPresenter />
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Image x:Name="InfoImage" Stretch="Uniform" />
+                    </Button>
+
+                    <TextBlock x:Name="TextInfoName" FontFamily="{StaticResource Font.Mono}" FontSize="15" FontWeight="Medium"
+                               Margin="0,18,0,3" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="TextInfoSize" Style="{StaticResource Text.Label}" />
+
+                    <UniformGrid Columns="2" Margin="0,18,0,0">
+                        <ToggleButton x:Name="ToggleLike" Style="{StaticResource Toggle.Action}" Margin="0,0,4,8" Click="ToggleLike_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon x:Name="IconLike" Data="{StaticResource Icon.Heart}" Size="14" Stroke="{StaticResource Brush.Accent}" Margin="0,0,6,0" />
+                                <TextBlock Text="Thích " VerticalAlignment="Center" />
+                                <TextBlock x:Name="TextLikeKey" Style="{StaticResource KeyHint}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="ToggleDelete" Style="{StaticResource Toggle.Action}" Margin="4,0,0,8" Click="ToggleDelete_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <c:Icon Data="{StaticResource Icon.X}" Size="14" Stroke="{StaticResource Brush.Error}" Margin="0,0,6,0" />
+                                <TextBlock Text="Sẽ xóa " VerticalAlignment="Center" />
+                                <TextBlock x:Name="TextDeleteKey" Style="{StaticResource KeyHint}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Button x:Name="ButtonInfoRotateCcw" Margin="0,0,4,0" FontSize="13" Padding="6,0" Background="#FF2B2B2B"
+                                BorderBrush="{StaticResource Brush.Border}" Click="ButtonInfoRotateCcw_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Xoay trái " VerticalAlignment="Center" />
+                                <TextBlock Text="Ctrl+," Style="{StaticResource KeyHint}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ButtonInfoRotateCw" Margin="4,0,0,0" FontSize="13" Padding="6,0" Background="#FF2B2B2B"
+                                BorderBrush="{StaticResource Brush.Border}" Click="ButtonInfoRotateCw_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Xoay phải " VerticalAlignment="Center" />
+                                <TextBlock Text="Ctrl+." Style="{StaticResource KeyHint}" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+
+                    <Border BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,1,0,0" Margin="0,18,0,0" Padding="0,16,0,0">
+                        <StackPanel x:Name="PanelShotInfo">
+                            <TextBlock Text="Thông số chụp" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,12" />
+                            <UniformGrid Columns="2">
+                                <StackPanel Style="{StaticResource ExifCell}">
+                                    <TextBlock Text="Tốc độ" Style="{StaticResource Text.Label}" />
+                                    <TextBlock x:Name="TextShutter" Style="{StaticResource Text.ExifValue}" />
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource ExifCell}">
+                                    <TextBlock Text="Khẩu độ" Style="{StaticResource Text.Label}" />
+                                    <TextBlock x:Name="TextAperture" Style="{StaticResource Text.ExifValue}" />
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource ExifCell}">
+                                    <TextBlock Text="ISO" Style="{StaticResource Text.Label}" />
+                                    <TextBlock x:Name="TextIso" Style="{StaticResource Text.ExifValue}" />
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource ExifCell}">
+                                    <TextBlock Text="Tiêu cự" Style="{StaticResource Text.Label}" />
+                                    <TextBlock x:Name="TextFocal" Style="{StaticResource Text.ExifValue}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock x:Name="TextCamera" DockPanel.Dock="Right" FontSize="13" />
+                                <TextBlock Text="Máy ảnh" FontSize="13" Foreground="{StaticResource Brush.TextMuted}" />
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="TextTakenAt" DockPanel.Dock="Right" FontSize="13" />
+                                <TextBlock Text="Chụp lúc" FontSize="13" Foreground="{StaticResource Brush.TextMuted}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

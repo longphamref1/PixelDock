@@ -10,9 +10,15 @@ public class AppSettings
     public string LastSourceFolder { get; set; } = "";
     public string PathTemplate { get; set; } = PathTemplateResolver.DefaultTemplate;
     public Dictionary<string, string> LibraryDisplayNames { get; set; } = new();
+
+    /// <summary>When each library (path relative to DestinationRoot) last received newly imported
+    /// files - the sidebar lists the most recently imported libraries first.</summary>
+    public Dictionary<string, DateTime> LibraryImportedAt { get; set; } = new();
     public string LikeKeyName { get; set; } = "D";
     public string MarkDeleteKeyName { get; set; } = "F";
     public double SidebarWidth { get; set; } = 280;
+    public bool CompressJpgEnabled { get; set; } = false;
+    public int CompressJpgQuality { get; set; } = 75;
 
     /// <summary>Liked / marked-for-delete state, keyed by photo path relative to DestinationRoot.</summary>
     public Dictionary<string, PhotoState> PhotoStates { get; set; } = new();

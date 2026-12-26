@@ -9,8 +9,6 @@ public static class PathTemplateResolver
 {
     public const string DefaultTemplate = "{camera}\\{năm}-{tháng}-{ngày}";
 
-    private static readonly string[] RawExtensions = { ".nef", ".cr2", ".cr3", ".dng" };
-
     private static readonly (string[] Aliases, Func<TemplateContext, string> Resolve)[] Tokens =
     {
         (new[] { "camera", "may anh", "máy ảnh" }, ctx => ctx.CameraFolder),
@@ -22,11 +20,16 @@ public static class PathTemplateResolver
 
     private static readonly Regex TokenPattern = new(@"\{([^{}]+)\}", RegexOptions.Compiled);
 
-    /// <summary>Classifies a file as "RAW" (NEF/CR2/CR3/DNG) or "JPG" (everything else, incl. JPEG/PNG/TIFF).</summary>
+    /// <summary>Classifies a file as "Video" (MOV/MP4/...), "RAW" (NEF/CR2/CR3/DNG) or "JPG"
+    /// (every other image, incl. JPEG/PNG/TIFF).</summary>
     public static string ClassifyFileType(string filePath)
     {
-        var extension = Path.GetExtension(filePath).ToLowerInvariant();
-        return RawExtensions.Contains(extension) ? "RAW" : "JPG";
+        if (MediaExtensions.IsVideo(filePath))
+        {
+            return "Video";
+        }
+
+        return MediaExtensions.IsRawImage(filePath) ? "RAW" : "JPG";
     }
 
     /// <summary>Replaces {camera}/{năm}/{tháng}/{ngày}/{loai} tokens with actual values. Unknown tokens are left untouched.</summary>

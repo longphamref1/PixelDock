@@ -10,8 +10,10 @@ public class PhotoItem : INotifyPropertyChanged
     public required string FileName { get; init; }
     public required string RelativeFolder { get; init; }
 
-    private BitmapImage? _thumbnail;
-    public BitmapImage? Thumbnail
+    public bool IsVideo => Services.MediaExtensions.IsVideo(FullPath);
+
+    private BitmapSource? _thumbnail;
+    public BitmapSource? Thumbnail
     {
         get => _thumbnail;
         set

@@ -17,6 +17,12 @@ public class LogEntry
     public string? Destination { get; init; }
     public string? Message { get; init; }
 
+    /// <summary>Size of the source file in bytes.</summary>
+    public long FileSize { get; init; }
+
+    /// <summary>True when this import also wrote a compressed JPG copy into the "Nén" subfolder.</summary>
+    public bool CompressedCopyCreated { get; init; }
+
     public string StatusText => Status switch
     {
         ImportStatus.Copied => "Đã copy",

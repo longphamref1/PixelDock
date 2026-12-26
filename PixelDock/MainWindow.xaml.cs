@@ -1,333 +1,264 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using PixelDock.Models;
 using PixelDock.Services;
 
 namespace PixelDock;
 
+/// <summary>App shell: navigation rail (Nạp ảnh · Thư viện + library tree · Chờ xóa · Cài đặt) and the
+/// four sections. All sections share ONE AppSettings instance, so nothing saved by one section can be
+/// overwritten by a stale copy held by another.</summary>
 public partial class MainWindow : Window
 {
     private readonly AppSettings _settings;
-    private readonly ObservableCollection<PhotoItem> _currentPhotos = new();
-    private bool _suppressNameTextChanged;
+    private List<PhotoLibrary> _libraries = new();
+    private bool _closeWhenImportStops;
+    private bool _suppressLibrarySelection;
 
     public MainWindow()
     {
         InitializeComponent();
 
         _settings = AppSettings.Load();
-        PhotosListBox.ItemsSource = _currentPhotos;
+        PhotoStateService.PruneMissingFiles(_settings, _settings.DestinationRoot);
 
-        SidebarColumn.Width = new GridLength(_settings.SidebarWidth);
+        IngestPage.Initialize(_settings);
+        LibraryPage.Initialize(_settings);
+        ReviewPage.Initialize(_settings);
+        SettingsPage.Initialize(_settings);
 
-        RefreshLibraries();
+        IngestPage.ImportProgressChanged += IngestPage_ImportProgressChanged;
+        IngestPage.ImportFinished += IngestPage_ImportFinished;
+        IngestPage.OpenLibraryRequested += (_, _) => _ = OpenNewestLibraryAsync();
+        IngestPage.NewCardCountChanged += (_, count) =>
+        {
+            BadgeCards.Visibility = count > 0 && !IngestPage.IsImporting ? Visibility.Visible : Visibility.Collapsed;
+            TextBadgeCards.Text = $"{count} thẻ";
+            TextShortcutIngest.Visibility = BadgeCards.Visibility == Visibility.Visible || IngestPage.IsImporting
+                ? Visibility.Collapsed : Visibility.Visible;
+        };
+
+        LibraryPage.MarksChanged += (_, _) => UpdateReviewBadge();
+        LibraryPage.ReviewRequested += (_, _) => NavReview.IsChecked = true;
+
+        ReviewPage.MarksChanged += (_, _) => UpdateReviewBadge();
+        ReviewPage.FilesDeleted += async (_, _) =>
+        {
+            UpdateReviewBadge();
+            await RefreshLibrariesAsync();
+        };
+        ReviewPage.BackToLibraryRequested += (_, _) => NavLibrary.IsChecked = true;
+
+        SettingsPage.DestinationChanged += async (_, _) =>
+        {
+            UpdateDestinationInfo();
+            IngestPage.OnSettingsChanged();
+            await RefreshLibrariesAsync();
+        };
+        SettingsPage.ImportDefaultsChanged += (_, _) => IngestPage.OnSettingsChanged();
+        SettingsPage.ShortcutsChanged += (_, _) => LibraryPage.ReloadShortcuts();
+
+        UpdateDestinationInfo();
+        UpdateReviewBadge();
+
+        Loaded += async (_, _) =>
+        {
+            await RefreshLibrariesAsync();
+            // Open on the import screen when a card is in the reader, otherwise on the library.
+            if (IngestPage.HasRemovableSource || _libraries.Count == 0)
+            {
+                NavIngest.IsChecked = true;
+            }
+            else
+            {
+                NavLibrary.IsChecked = true;
+            }
+        };
     }
 
-    private void SidebarSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    // ----- Navigation -----
+
+    private void ShowPage(System.Windows.Controls.UserControl page)
     {
-        _settings.SidebarWidth = SidebarColumn.ActualWidth;
-        _settings.Save();
+        foreach (var child in new System.Windows.Controls.UserControl[] { IngestPage, LibraryPage, ReviewPage, SettingsPage })
+        {
+            child.Visibility = child == page ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
-    // ----- Library sidebar -----
+    private void NavIngest_Checked(object sender, RoutedEventArgs e)
+    {
+        ShowPage(IngestPage);
+        IngestPage.OnShown();
+    }
 
-    private void RefreshLibraries()
+    private void NavLibrary_Checked(object sender, RoutedEventArgs e)
+    {
+        ShowPage(LibraryPage);
+        if (LibraryListBox.SelectedItem == null && _libraries.Count > 0)
+        {
+            LibraryListBox.SelectedItem = _libraries[0];
+        }
+        LibraryPage.FocusGrid();
+    }
+
+    private void NavReview_Checked(object sender, RoutedEventArgs e)
+    {
+        ShowPage(ReviewPage);
+        ReviewPage.Load(_libraries);
+    }
+
+    private void NavSettings_Checked(object sender, RoutedEventArgs e)
+    {
+        ShowPage(SettingsPage);
+        SettingsPage.Refresh();
+    }
+
+    private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.I &&
+            System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+        {
+            NavIngest.IsChecked = true;
+            e.Handled = true;
+        }
+    }
+
+    // ----- Library tree -----
+
+    private async Task RefreshLibrariesAsync(bool selectNewest = false)
     {
         var previousSelectedPath = (LibraryListBox.SelectedItem as PhotoLibrary)?.RelativePath;
 
-        var libraries = LibraryDiscoveryService.DiscoverLibraries(
-            _settings.DestinationRoot, _settings.LibraryDisplayNames, _settings.PathTemplate);
+        var destinationRoot = _settings.DestinationRoot;
+        var displayNames = new Dictionary<string, string>(_settings.LibraryDisplayNames);
+        var importedAt = new Dictionary<string, DateTime>(_settings.LibraryImportedAt);
+        var pathTemplate = _settings.PathTemplate;
 
-        LibraryListBox.ItemsSource = libraries;
+        // Walks the whole library folder tree - keep it off the UI thread.
+        _libraries = await Task.Run(() =>
+            LibraryDiscoveryService.DiscoverLibraries(destinationRoot, displayNames, importedAt, pathTemplate));
 
-        if (previousSelectedPath != null)
-        {
-            var match = libraries.FirstOrDefault(l => l.RelativePath == previousSelectedPath);
-            if (match != null)
-            {
-                LibraryListBox.SelectedItem = match;
-                return;
-            }
-        }
+        _suppressLibrarySelection = true;
+        var source = (CollectionViewSource)FindResource("LibrariesView");
+        source.Source = _libraries;
 
-        if (libraries.Count > 0)
+        TextLibraryTotal.Text = Format.Number(_libraries.Sum(l => l.MediaCount));
+        TextNoLibraries.Visibility = _libraries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDestinationInfo();
+
+        PhotoLibrary? toSelect = null;
+        if (selectNewest && _libraries.Count > 0)
         {
-            LibraryListBox.SelectedIndex = 0;
+            toSelect = _libraries[0];
         }
-        else
+        else if (previousSelectedPath != null)
         {
-            ClearContent();
+            toSelect = _libraries.FirstOrDefault(l => l.RelativePath == previousSelectedPath);
         }
+        toSelect ??= _libraries.FirstOrDefault();
+
+        // Selection is set with events suppressed and the page loaded explicitly: the list may already
+        // have auto-selected this item when its source was swapped, so SelectionChanged can't be relied on.
+        LibraryListBox.SelectedItem = toSelect;
+        _suppressLibrarySelection = false;
+        if (toSelect != null)
+        {
+            LibraryListBox.ScrollIntoView(toSelect);
+        }
+        LibraryPage.ShowLibrary(toSelect);
     }
 
     private void LibraryListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (LibraryListBox.SelectedItem is not PhotoLibrary library)
-        {
-            ClearContent();
-            return;
-        }
-
-        _suppressNameTextChanged = true;
-        TextLibraryName.Text = library.DisplayName;
-        _suppressNameTextChanged = false;
-
-        TextLibraryName.IsEnabled = true;
-        TextLibraryPath.Text = string.IsNullOrEmpty(library.RelativePath) ? library.FullPath : library.RelativePath;
-
-        LoadLibraryPhotos(library);
-    }
-
-    private void TextLibraryName_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_suppressNameTextChanged)
+        if (_suppressLibrarySelection)
         {
             return;
         }
 
-        if (LibraryListBox.SelectedItem is not PhotoLibrary library)
+        if (LibraryListBox.SelectedItem is PhotoLibrary library)
         {
-            return;
-        }
+            LibraryPage.ShowLibrary(library);
 
-        var newName = TextLibraryName.Text;
-        library.DisplayName = newName;
-
-        if (string.IsNullOrWhiteSpace(newName) || newName == library.AutoName)
-        {
-            _settings.LibraryDisplayNames.Remove(library.RelativePath);
-        }
-        else
-        {
-            _settings.LibraryDisplayNames[library.RelativePath] = newName;
-        }
-
-        _settings.Save();
-    }
-
-    private void ClearContent()
-    {
-        _suppressNameTextChanged = true;
-        TextLibraryName.Text = "";
-        _suppressNameTextChanged = false;
-
-        TextLibraryName.IsEnabled = false;
-        TextLibraryPath.Text = "";
-
-        foreach (var photo in _currentPhotos)
-        {
-            photo.PropertyChanged -= Photo_PropertyChanged;
-        }
-        _currentPhotos.Clear();
-        UpdateMarkedCount();
-    }
-
-    // ----- Photo grid for the selected library -----
-
-    private void LoadLibraryPhotos(PhotoLibrary library)
-    {
-        foreach (var existing in _currentPhotos)
-        {
-            existing.PropertyChanged -= Photo_PropertyChanged;
-        }
-        _currentPhotos.Clear();
-        UpdateMarkedCount();
-
-        if (!System.IO.Directory.Exists(library.FullPath))
-        {
-            return;
-        }
-
-        foreach (var filePath in System.IO.Directory.EnumerateFiles(library.FullPath))
-        {
-            var extension = System.IO.Path.GetExtension(filePath).ToLowerInvariant();
-            if (!SupportedImageExtensions.All.Contains(extension))
+            // Picking an album from the tree is a request to look at it.
+            if (e.AddedItems.Count > 0 && (LibraryListBox.IsKeyboardFocusWithin || LibraryListBox.IsMouseOver))
             {
-                continue;
+                NavLibrary.IsChecked = true;
             }
-
-            var photo = new PhotoItem
-            {
-                FullPath = filePath,
-                FileName = System.IO.Path.GetFileName(filePath),
-                RelativeFolder = library.RelativePath
-            };
-            PhotoStateService.ApplyPersistedState(_settings, _settings.DestinationRoot, photo);
-            photo.PropertyChanged += Photo_PropertyChanged;
-            _currentPhotos.Add(photo);
-        }
-
-        _ = LoadThumbnailsAsync();
-    }
-
-    private async Task LoadThumbnailsAsync()
-    {
-        foreach (var photo in _currentPhotos.ToList())
-        {
-            var thumbnail = await Task.Run(() => PhotoViewerService.TryLoadThumbnail(photo.FullPath));
-            photo.Thumbnail = thumbnail;
         }
     }
 
-    private void Photo_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private async Task OpenNewestLibraryAsync()
     {
-        if (e.PropertyName == nameof(PhotoItem.IsMarkedForDelete))
-        {
-            UpdateMarkedCount();
-        }
+        await RefreshLibrariesAsync(selectNewest: true);
+        NavLibrary.IsChecked = true;
+    }
 
-        if (sender is PhotoItem photo &&
-            (e.PropertyName == nameof(PhotoItem.IsLiked) || e.PropertyName == nameof(PhotoItem.IsMarkedForDelete)))
+    // ----- Badges -----
+
+    private void UpdateReviewBadge()
+    {
+        var count = _settings.PhotoStates.Values.Count(s => s.IsMarkedForDelete);
+        TextReviewCount.Text = count > 0 ? count.ToString() : "";
+    }
+
+    private void UpdateDestinationInfo()
+    {
+        TextDestinationInfo.Text = Format.DestinationWithFreeSpace(_settings.DestinationRoot);
+        TextDestinationInfo.ToolTip = TextDestinationInfo.Text;
+    }
+
+    // ----- Import (runs inside IngestPage; the shell only mirrors its progress) -----
+
+    private void IngestPage_ImportProgressChanged(object? sender, double? fraction)
+    {
+        var importing = fraction != null;
+        NavImportProgress.Visibility = importing ? Visibility.Visible : Visibility.Collapsed;
+        TextImportPercent.Visibility = importing ? Visibility.Visible : Visibility.Collapsed;
+        TextShortcutIngest.Visibility = importing || BadgeCards.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        if (importing)
         {
-            PhotoStateService.PersistState(_settings, _settings.DestinationRoot, photo);
+            BadgeCards.Visibility = Visibility.Collapsed;
+            NavImportProgress.Value = fraction!.Value;
+            TextImportPercent.Text = $"{(int)Math.Floor(fraction.Value * 100)}%";
         }
     }
 
-    private void UpdateMarkedCount()
+    private async void IngestPage_ImportFinished(object? sender, IReadOnlyCollection<string> updatedLibraries)
     {
-        var count = _currentPhotos.Count(p => p.IsMarkedForDelete);
-
-        TextMarkedCount.Inlines.Clear();
-        TextMarkedCount.Inlines.Add(new System.Windows.Documents.Run(count.ToString())
+        if (_closeWhenImportStops)
         {
-            FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)FindResource("Brush.AccentCyan")
-        });
-        TextMarkedCount.Inlines.Add(new System.Windows.Documents.Run(" Đã chọn"));
+            Close();
+            return;
+        }
 
-        ButtonDeleteMarked.IsEnabled = count > 0;
+        UpdateDestinationInfo();
+        await RefreshLibrariesAsync(selectNewest: updatedLibraries.Count > 0 && !LibraryPage.IsVisible);
     }
 
-    private void Thumbnail_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (sender is not FrameworkElement element || element.DataContext is not PhotoItem photo)
+        if (!IngestPage.IsImporting)
         {
             return;
         }
 
-        OpenPreview(photo);
-    }
-
-    private void PhotosListBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (PhotosListBox.SelectedItem is not PhotoItem photo)
+        // Stop the import first (removing the half-copied file), then close once it has wound down.
+        e.Cancel = true;
+        if (_closeWhenImportStops)
         {
             return;
         }
 
-        var isCtrlDown = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control);
+        var answer = System.Windows.MessageBox.Show(this,
+            "Đang import. Dừng import và thoát PixelDock?\n\nCác tệp đã chép xong vẫn được giữ lại; tệp đang chép dở sẽ được xóa.",
+            "Đang import", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
-        if (e.Key == System.Windows.Input.Key.Space)
+        if (answer == MessageBoxResult.Yes)
         {
-            photo.IsMarkedForDelete = !photo.IsMarkedForDelete;
-            e.Handled = true;
+            _closeWhenImportStops = true;
+            IngestPage.RequestStop();
         }
-        else if (e.Key == System.Windows.Input.Key.Enter)
-        {
-            OpenPreview(photo);
-            e.Handled = true;
-        }
-        else if (isCtrlDown && e.Key == System.Windows.Input.Key.OemComma)
-        {
-            _ = RotatePhotoAsync(photo, -90);
-            e.Handled = true;
-        }
-        else if (isCtrlDown && e.Key == System.Windows.Input.Key.OemPeriod)
-        {
-            _ = RotatePhotoAsync(photo, 90);
-            e.Handled = true;
-        }
-    }
-
-    private void RotateCcw_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement element && element.DataContext is PhotoItem photo)
-        {
-            _ = RotatePhotoAsync(photo, -90);
-        }
-    }
-
-    private void RotateCw_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement element && element.DataContext is PhotoItem photo)
-        {
-            _ = RotatePhotoAsync(photo, 90);
-        }
-    }
-
-    private async Task RotatePhotoAsync(PhotoItem photo, int angleDegrees)
-    {
-        var extension = System.IO.Path.GetExtension(photo.FullPath).ToLowerInvariant();
-        if (!ImageRotationService.RotatableExtensions.Contains(extension))
-        {
-            System.Windows.MessageBox.Show(this,
-                "Không thể xoay trực tiếp file RAW (NEF/CR2/CR3/DNG) vì sẽ làm mất dữ liệu gốc.",
-                "Không hỗ trợ", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        try
-        {
-            await Task.Run(() => ImageRotationService.RotateAndSave(photo.FullPath, angleDegrees));
-        }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show(this, $"Không thể xoay ảnh: {ex.Message}", "Lỗi",
-                MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-
-        photo.Thumbnail = await Task.Run(() => PhotoViewerService.TryLoadThumbnail(photo.FullPath));
-    }
-
-    private void OpenPreview(PhotoItem photo)
-    {
-        var index = _currentPhotos.IndexOf(photo);
-        if (index < 0)
-        {
-            return;
-        }
-
-        var preview = new PhotoPreviewWindow(_currentPhotos, index) { Owner = this };
-        preview.ShowDialog();
-    }
-
-    private void ButtonDeleteMarked_Click(object sender, RoutedEventArgs e)
-    {
-        var toReview = _currentPhotos.Where(p => p.IsMarkedForDelete).ToList();
-        if (toReview.Count == 0)
-        {
-            return;
-        }
-
-        var reviewWindow = new DeleteReviewWindow(toReview) { Owner = this };
-        reviewWindow.ShowDialog();
-
-        // Drop saved Liked/marked-for-delete state for any photos that were actually deleted.
-        PhotoStateService.PruneMissingFiles(_settings, _settings.DestinationRoot);
-
-        // Reload from disk either way: this drops any files that were actually deleted, and
-        // also re-hides a library from the sidebar if it just lost all of its photos.
-        RefreshLibraries();
-    }
-
-    // ----- Import -----
-
-    private void ButtonImport_Click(object sender, RoutedEventArgs e)
-    {
-        var importWindow = new ImportWindow { Owner = this };
-        importWindow.ShowDialog();
-
-        RefreshLibraries();
-    }
-
-    // ----- Settings -----
-
-    private void ButtonOpenConfig_Click(object sender, RoutedEventArgs e)
-    {
-        var configWindow = new ConfigWindow { Owner = this };
-        configWindow.ShowDialog();
     }
 }

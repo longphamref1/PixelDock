@@ -1,163 +1,132 @@
 <Window x:Class="PixelDock.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PixelDock" Height="760" Width="1100" MinHeight="560" MinWidth="820"
+        xmlns:c="clr-namespace:PixelDock.Controls"
+        xmlns:v="clr-namespace:PixelDock.Views"
+        Title="PixelDock" Height="900" Width="1440" MinHeight="600" MinWidth="1000"
         Icon="AppIcon.ico"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" Closing="Window_Closing" KeyDown="Window_KeyDown"
+        FontFamily="{StaticResource Font.UI}" FontSize="14"
         Background="{StaticResource Brush.WindowBackground}" Foreground="{StaticResource Brush.TextPrimary}">
     <Window.Resources>
-        <Style x:Key="HoverOrSelectedVisibility" TargetType="Control">
-            <Setter Property="Visibility" Value="Collapsed" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=Border}, Path=IsMouseOver}" Value="True">
-                    <Setter Property="Visibility" Value="Visible" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <DataTemplate x:Key="PhotoItemTemplate">
-            <Border Width="160" Height="200" Margin="4" BorderThickness="0"
-                    CornerRadius="6" Background="{StaticResource Brush.CardBackground}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0">
-                        <Grid Cursor="Hand" MouseLeftButtonDown="Thumbnail_MouseLeftButtonDown">
-                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="4">
-                                <Image.Style>
-                                    <Style TargetType="Image">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasThumbnail}" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Image.Style>
-                            </Image>
-
-                            <TextBlock Text="Không xem trước được" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Brush.TextSecondary}" Margin="8" FontSize="11">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4">
-                            <Button Content="↺" FontSize="12" Width="22" Height="22" Padding="0" Margin="0,0,3,0"
-                                    Background="{StaticResource Brush.OverlayOnImage}" BorderThickness="0" Cursor="Hand" ToolTip="Xoay trái"
-                                    Style="{StaticResource HoverOrSelectedVisibility}" Click="RotateCcw_Click" />
-                            <Button Content="↻" FontSize="12" Width="22" Height="22" Padding="0" Margin="0,0,3,0"
-                                    Background="{StaticResource Brush.OverlayOnImage}" BorderThickness="0" Cursor="Hand" ToolTip="Xoay phải"
-                                    Style="{StaticResource HoverOrSelectedVisibility}" Click="RotateCw_Click" />
-                            <CheckBox IsChecked="{Binding IsMarkedForDelete}" Background="{StaticResource Brush.OverlayOnImage}" Padding="4">
-                                <CheckBox.Style>
-                                    <Style TargetType="CheckBox" BasedOn="{StaticResource HoverOrSelectedVisibility}">
-                                        <Style.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </CheckBox.Style>
-                            </CheckBox>
-                        </StackPanel>
-
-                        <TextBlock Text="❤" FontSize="18" Foreground="#FFFF4B6E"
-                                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsLiked}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-
-                    <StackPanel Grid.Row="1" Margin="6,4">
-                        <TextBlock Text="{Binding FileName}" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-        </DataTemplate>
+        <c:GroupMediaCountConverter x:Key="GroupMediaCount" />
+        <CollectionViewSource x:Key="LibrariesView">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="GroupName" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
     </Window.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="280" MinWidth="200" MaxWidth="520" />
+            <ColumnDefinition Width="248" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Sidebar: library list -->
-        <Border Grid.Column="0" Background="{StaticResource Brush.PanelBackground}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="10">
-                <!-- Brand row -->
-                <DockPanel DockPanel.Dock="Top" Margin="2,2,2,4">
-                    <Button DockPanel.Dock="Right" Content="⚙" Width="28" Height="28" Padding="0"
-                            Background="Transparent" BorderThickness="0" Cursor="Hand"
-                            ToolTip="Cài đặt phím tắt" Click="ButtonOpenConfig_Click" />
-                    <Image Source="AppLogo.png" Width="22" Height="22" Margin="0,0,8,0" VerticalAlignment="Center" />
-                    <TextBlock Text="PIXELDOCK" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
-                </DockPanel>
+        <!-- ===== Navigation rail ===== -->
+        <Border Grid.Column="0" Background="{StaticResource Brush.PanelBackground}"
+                BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,1,0" Padding="12,18,12,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Brush.Border}" Margin="2,4,2,10" />
+                <!-- Brand -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10,4,10,18">
+                    <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource Brush.TextPrimary}">
+                        <Border Width="10" Height="10" CornerRadius="2" Background="{StaticResource Brush.Card}" />
+                    </Border>
+                    <TextBlock Text="PixelDock" FontSize="16" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
 
-                <Button x:Name="ButtonImport" DockPanel.Dock="Bottom" Content="Import ảnh..." Height="32"
-                        FontSize="12" Margin="0,8,0,0" Click="ButtonImport_Click" />
+                <!-- Nạp ảnh -->
+                <RadioButton x:Name="NavIngest" Grid.Row="1" GroupName="Nav" Style="{StaticResource NavItem}"
+                             Tag="{StaticResource Icon.Download}" Margin="0,0,0,4" Checked="NavIngest_Checked"
+                             AutomationProperties.Name="Nạp ảnh">
+                    <StackPanel Margin="0,0,0,0">
+                        <DockPanel MinHeight="42">
+                            <Border x:Name="BadgeCards" DockPanel.Dock="Right" Height="20" CornerRadius="10" Padding="7,0"
+                                    Background="{StaticResource Brush.Accent}" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="TextBadgeCards" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.OnAccent}"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock x:Name="TextImportPercent" DockPanel.Dock="Right" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                       FontWeight="Medium" Foreground="{StaticResource Brush.Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock x:Name="TextShortcutIngest" DockPanel.Dock="Right" Text="Ctrl+I" Style="{StaticResource KeyHint}" />
+                            <TextBlock Text="Nạp ảnh" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ProgressBar x:Name="NavImportProgress" Height="4" Margin="-28,-4,0,10" Maximum="1" Visibility="Collapsed" />
+                    </StackPanel>
+                </RadioButton>
 
-                <TextBlock DockPanel.Dock="Top" Text="THƯ VIỆN ẢNH" FontSize="10" FontWeight="SemiBold"
-                           Foreground="{StaticResource Brush.TextMuted}" Margin="4,0,0,6" />
+                <!-- Thư viện -->
+                <RadioButton x:Name="NavLibrary" Grid.Row="2" GroupName="Nav" Style="{StaticResource NavItem}"
+                             Tag="{StaticResource Icon.Grid}" Checked="NavLibrary_Checked" AutomationProperties.Name="Thư viện">
+                    <DockPanel>
+                        <TextBlock x:Name="TextLibraryTotal" DockPanel.Dock="Right" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                   FontWeight="Normal" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                        <TextBlock Text="Thư viện" VerticalAlignment="Center" />
+                    </DockPanel>
+                </RadioButton>
 
-                <ListBox x:Name="LibraryListBox" BorderThickness="0" Background="Transparent"
+                <!-- Library tree: camera › folder -->
+                <ListBox x:Name="LibraryListBox" Grid.Row="3" Margin="8,6,0,10" IsSynchronizedWithCurrentItem="False"
+                         ItemsSource="{Binding Source={StaticResource LibrariesView}}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          SelectionChanged="LibraryListBox_SelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,4">
-                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="13" />
-                                <TextBlock Text="{Binding RelativePath}" FontStyle="Italic" FontSize="10"
-                                           Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="8,10,8,4">
+                                        <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.ChevronDown}" Size="12" StrokeThickness="2.4"
+                                                Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                                   Foreground="{StaticResource Brush.TextMuted}"
+                                                   Text="{Binding Items, Converter={StaticResource GroupMediaCount}}" />
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
-                            <Setter Property="Padding" Value="10,6" />
-                            <Setter Property="Margin" Value="0,1" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Foreground" Value="{StaticResource Brush.TextNav}" />
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="ToolTip" Value="{Binding DisplayName}" />
+                            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4">
+                                        <Border x:Name="Bd" Height="32" CornerRadius="6" Background="Transparent" Margin="0,0,0,1">
                                             <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="3" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Rectangle x:Name="AccentBar" Grid.Column="0" Fill="{StaticResource Brush.AccentGradient}"
-                                                           Visibility="Collapsed" RadiusX="1.5" RadiusY="1.5" Margin="0,3" />
-                                                <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}" />
+                                                <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Background="{StaticResource Brush.Accent}"
+                                                        Visibility="Collapsed" Margin="0,6" />
+                                                <DockPanel Margin="26,0,8,0">
+                                                    <TextBlock x:Name="Count" DockPanel.Dock="Right" Text="{Binding MediaCount}"
+                                                               FontFamily="{StaticResource Font.Mono}" FontSize="12"
+                                                               Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding ShortName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                                </DockPanel>
                                             </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.ControlBackgroundHover}" />
+                                                <Setter TargetName="Bd" Property="Background" Value="#FF2E2E2E" />
                                             </Trigger>
                                             <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.SelectionHighlight}" />
-                                                <Setter TargetName="AccentBar" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.ControlBackgroundHover}" />
+                                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                                <Setter TargetName="Count" Property="Foreground" Value="{StaticResource Brush.Accent}" />
+                                                <Setter Property="Foreground" Value="White" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -166,100 +135,37 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
                 </ListBox>
-            </DockPanel>
+
+                <TextBlock x:Name="TextNoLibraries" Grid.Row="3" Margin="20,10,8,0" Visibility="Collapsed"
+                           Style="{StaticResource Text.Secondary}" Text="Chưa có ảnh nào. Vào Nạp ảnh để bắt đầu." />
+
+                <!-- Chờ xóa -->
+                <RadioButton x:Name="NavReview" Grid.Row="4" GroupName="Nav" Style="{StaticResource NavItem}"
+                             Tag="{StaticResource Icon.Trash}" Margin="0,0,0,8" Checked="NavReview_Checked" AutomationProperties.Name="Chờ xóa">
+                    <DockPanel>
+                        <TextBlock x:Name="TextReviewCount" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Brush.Error}" VerticalAlignment="Center" />
+                        <TextBlock Text="Chờ xóa" VerticalAlignment="Center" />
+                    </DockPanel>
+                </RadioButton>
+
+                <!-- Footer -->
+                <Border Grid.Row="5" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="TextDestinationInfo" Style="{StaticResource Text.Mono}" Margin="12,0,12,6" />
+                        <RadioButton x:Name="NavSettings" GroupName="Nav" Style="{StaticResource NavItem}"
+                                     Tag="{StaticResource Icon.Sliders}" Checked="NavSettings_Checked" Content="Cài đặt" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
 
-        <!-- Drag handle to resize the sidebar -->
-        <GridSplitter Grid.Column="0" Width="5" HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                       Background="Transparent" BorderThickness="0" Cursor="SizeWE"
-                       ResizeBehavior="CurrentAndNext" ResizeDirection="Columns"
-                       DragCompleted="SidebarSplitter_DragCompleted">
-            <GridSplitter.Style>
-                <Style TargetType="GridSplitter">
-                    <Setter Property="Background" Value="Transparent" />
-                    <Style.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </GridSplitter.Style>
-        </GridSplitter>
-
-        <!-- Content: selected library -->
-        <Grid Grid.Column="1" Margin="16">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                <TextBox x:Name="TextLibraryName" FontSize="18" FontWeight="SemiBold" BorderThickness="0"
-                         Background="Transparent" Padding="0" IsEnabled="False"
-                         TextChanged="TextLibraryName_TextChanged" />
-                <TextBlock x:Name="TextLibraryPath" FontStyle="Italic" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}"
-                           Margin="0,3,0,0" TextWrapping="Wrap" />
-            </StackPanel>
-
-            <ListBox x:Name="PhotosListBox" Grid.Row="1" ItemTemplate="{StaticResource PhotoItemTemplate}"
-                     BorderThickness="0" Background="Transparent" PreviewKeyDown="PhotosListBox_PreviewKeyDown"
-                     ScrollViewer.CanContentScroll="False" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Background" Value="Transparent" />
-                        <Setter Property="BorderBrush" Value="Transparent" />
-                        <Setter Property="BorderThickness" Value="2" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="2" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border Background="{TemplateBinding Background}"
-                                            BorderBrush="{TemplateBinding BorderBrush}"
-                                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
-                                        <ContentPresenter />
-                                    </Border>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                        <Style.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="BorderBrush" Value="{StaticResource Brush.AccentCyan}" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-            </ListBox>
-
-            <Border Grid.Row="2" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,10,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="TextMarkedCount" Grid.Column="0" VerticalAlignment="Center" Foreground="{StaticResource Brush.TextSecondary}" />
-                    <Button x:Name="ButtonDeleteMarked" Grid.Column="1" Content="Xóa" Padding="16,6"
-                            Click="ButtonDeleteMarked_Click" IsEnabled="False">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                <Style.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Error}" />
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.Error}" />
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                </Grid>
-            </Border>
+        <!-- ===== Sections (kept alive, so an import keeps running while browsing the library) ===== -->
+        <Grid Grid.Column="1">
+            <v:IngestView x:Name="IngestPage" Visibility="Collapsed" />
+            <v:LibraryView x:Name="LibraryPage" Visibility="Collapsed" />
+            <v:ReviewView x:Name="ReviewPage" Visibility="Collapsed" />
+            <v:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Window>

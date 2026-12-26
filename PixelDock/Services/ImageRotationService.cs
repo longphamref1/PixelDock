@@ -27,13 +27,18 @@ public static class ImageRotationService
         try
         {
             BitmapFrame originalFrame;
+            int orientationAngle;
             using (var inputStream = File.OpenRead(filePath))
             {
                 var decoder = BitmapDecoder.Create(inputStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                 originalFrame = decoder.Frames[0];
+                orientationAngle = ImageOrientation.ReadClockwiseAngle(originalFrame);
             }
 
-            var rotated = new TransformedBitmap(originalFrame, new System.Windows.Media.RotateTransform(angleDegrees));
+            // The saved file carries no Orientation tag, so bake the tag's rotation into the pixels
+            // too - otherwise a tagged portrait would end up turned relative to what the user saw.
+            var totalAngle = ((orientationAngle + angleDegrees) % 360 + 360) % 360;
+            var rotated = new TransformedBitmap(originalFrame, new System.Windows.Media.RotateTransform(totalAngle));
 
             BitmapEncoder encoder = System.IO.Path.GetExtension(filePath).ToLowerInvariant() switch
             {
