@@ -88,10 +88,11 @@ public partial class ReviewView : System.Windows.Controls.UserControl
                 {
                     RelativePath = relative,
                     Title = namesByPath.TryGetValue(relative, out var name) ? name : LibraryNamingService.BuildAutoName(relative, _settings.PathTemplate),
-                    Items = g.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(path => new ReviewItem
+                    Items = g.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(path =>
                     {
-                        Photo = new PhotoItem { FullPath = path, FileName = Path.GetFileName(path), RelativeFolder = relative, IsMarkedForDelete = true },
-                        Size = SafeLength(path)
+                        var photo = new PhotoItem { FullPath = path, FileName = Path.GetFileName(path), RelativeFolder = relative };
+                        PhotoStateService.ApplyPersistedState(_settings, root, photo); // keeps IsLiked intact
+                        return new ReviewItem { Photo = photo, Size = SafeLength(path) };
                     }).ToList()
                 };
             })
@@ -99,7 +100,7 @@ public partial class ReviewView : System.Windows.Controls.UserControl
 
         foreach (var item in AllItems)
         {
-            item.PropertyChanged += (_, _) => UpdateSummary();
+            item.PropertyChanged += ReviewItem_PropertyChanged;
         }
 
         GroupsItemsControl.ItemsSource = _groups;
@@ -186,13 +187,62 @@ public partial class ReviewView : System.Windows.Controls.UserControl
         }
     }
 
+    private bool _bulkUpdate;
+
+    /// <summary>A tick here IS the "Sẽ xóa" mark: unticking keeps the photo and clears its mark right
+    /// away (saved), so leaving the page doesn't bring the photo back. It stays visible here, unticked,
+    /// until the page is reloaded, so it can be ticked again.</summary>
+    private void ReviewItem_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not ReviewItem item || e.PropertyName != nameof(ReviewItem.IsSelected))
+        {
+            return;
+        }
+
+        item.Photo.IsMarkedForDelete = item.IsSelected;
+        if (_bulkUpdate)
+        {
+            return;
+        }
+
+        PhotoStateService.PersistState(_settings, _settings.DestinationRoot, item.Photo);
+        UpdateSummary();
+        MarksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void SetAll(bool value)
     {
-        foreach (var item in AllItems)
+        _bulkUpdate = true;
+        try
         {
-            item.IsSelected = value;
+            foreach (var item in AllItems)
+            {
+                item.IsSelected = value;
+                SetStateWithoutSaving(item.Photo);
+            }
         }
+        finally
+        {
+            _bulkUpdate = false;
+        }
+
+        _settings.Save();
         PanelConfirm.Visibility = Visibility.Collapsed;
+        UpdateSummary();
+        MarksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetStateWithoutSaving(PhotoItem photo)
+    {
+        var key = Path.GetRelativePath(_settings.DestinationRoot, photo.FullPath);
+        if (!photo.IsLiked && !photo.IsMarkedForDelete)
+        {
+            _settings.PhotoStates.Remove(key);
+        }
+        else
+        {
+            _settings.PhotoStates[key] = new PhotoState { IsLiked = photo.IsLiked, IsMarkedForDelete = photo.IsMarkedForDelete };
+        }
     }
 
     private void ButtonSelectAll_Click(object sender, RoutedEventArgs e) => SetAll(true);
@@ -216,7 +266,6 @@ public partial class ReviewView : System.Windows.Controls.UserControl
     private async void ButtonConfirm_Click(object sender, RoutedEventArgs e)
     {
         var toDelete = AllItems.Where(i => i.IsSelected).Select(i => i.Photo.FullPath).ToList();
-        var toKeep = AllItems.Where(i => !i.IsSelected).Select(i => i.Photo).ToList();
         if (toDelete.Count == 0)
         {
             return;
@@ -250,20 +299,8 @@ public partial class ReviewView : System.Windows.Controls.UserControl
             return failed;
         });
 
-        // Photos the user unticked are kept: clear their "Sẽ xóa" mark.
-        foreach (var photo in toKeep)
-        {
-            var key = Path.GetRelativePath(_settings.DestinationRoot, photo.FullPath);
-            if (_settings.PhotoStates.TryGetValue(key, out var state))
-            {
-                state.IsMarkedForDelete = false;
-                if (!state.IsLiked)
-                {
-                    _settings.PhotoStates.Remove(key);
-                }
-            }
-        }
-        _settings.Save();
+        // Unticked photos already had their mark cleared when they were unticked; just drop the
+        // saved state of the files that are gone now.
         PhotoStateService.PruneMissingFiles(_settings, _settings.DestinationRoot);
 
         _busy = false;

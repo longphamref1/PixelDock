@@ -42,7 +42,11 @@ public partial class MainWindow : Window
         LibraryPage.MarksChanged += (_, _) => UpdateReviewBadge();
         LibraryPage.ReviewRequested += (_, _) => NavReview.IsChecked = true;
 
-        ReviewPage.MarksChanged += (_, _) => UpdateReviewBadge();
+        ReviewPage.MarksChanged += (_, _) =>
+        {
+            UpdateReviewBadge();
+            LibraryPage.ReloadMarks();
+        };
         ReviewPage.FilesDeleted += async (_, _) =>
         {
             UpdateReviewBadge();

@@ -358,8 +358,41 @@ public partial class LibraryView : System.Windows.Controls.UserControl
         return text;
     }
 
+    private bool _reloadingMarks;
+
+    /// <summary>Re-reads Thích / Sẽ xóa from settings after another page (Chờ xóa) changed them.</summary>
+    public void ReloadMarks()
+    {
+        _reloadingMarks = true;
+        try
+        {
+            foreach (var photo in _photos)
+            {
+                photo.IsLiked = false;
+                photo.IsMarkedForDelete = false;
+                PhotoStateService.ApplyPersistedState(_settings, _settings.DestinationRoot, photo);
+            }
+        }
+        finally
+        {
+            _reloadingMarks = false;
+        }
+
+        _photosView?.Refresh();
+        UpdateCounts();
+        if (PhotosListBox.SelectedItem is PhotoItem selected)
+        {
+            UpdateInfoToggles(selected);
+        }
+    }
+
     private void Photo_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_reloadingMarks)
+        {
+            return;
+        }
+
         if (sender is not PhotoItem photo ||
             e.PropertyName is not (nameof(PhotoItem.IsLiked) or nameof(PhotoItem.IsMarkedForDelete)))
         {
